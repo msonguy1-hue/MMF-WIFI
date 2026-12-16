@@ -27,7 +27,7 @@ small{color:#a9bfd0}
 </header>
 <main>
 <div class="card" id="auth">
-<h2>Account Login</h2>
+<h2>Account 
 <input id="email" type="email" placeholder="Email address">
 <input id="accountPassword" type="password" placeholder="Account password">
 <button onclick="signup()">Create Account</button>
@@ -36,10 +36,39 @@ small{color:#a9bfd0}
 </div>
 
 <div id="dashboard" class="hidden">
-<div class="card">
+
 <h2>Dashboard</h2>
 <p>Welcome to MMF WIFI</p>
 <button class="secondary" onclick="logout()">Logout</button>
+</div>
+
+<div id="adminPanel" class="hidden">
+
+<div class="card">
+<h2>MMF WIFI Super Admin</h2>
+<p>Platform Management</p>
+</div>
+
+<div class="card">
+<h3>Total Customers</h3>
+<h2 id="totalCustomers">0</h2>
+</div>
+
+<div class="card">
+<h3>Total Routers</h3>
+<h2 id="totalRouters">0</h2>
+</div>
+
+<div class="card">
+<h3>Total Tickets</h3>
+<h2 id="totalTickets">0</h2>
+</div>
+
+<div class="card">
+<h2>Manage Customers</h2>
+<div id="customerList"></div>
+</div>
+
 </div>
 
 <div class="card">
@@ -112,6 +141,7 @@ window.logout = async function(){
 await db.auth.signOut();
 };
 
+
 async function loadDashboard(){
 const {data:{session}} = await db.auth.getSession();
 currentUser = session?.user || null;
@@ -120,9 +150,75 @@ document.getElementById('auth').classList.toggle('hidden',!!currentUser);
 document.getElementById('dashboard').classList.toggle('hidden',!currentUser);
 
 if(currentUser){
+
+const {data: profile, error} = await db
+.from('profiles')
+.select('role')
+.eq('id', currentUser.id)
+.single();
+
+const isAdmin = !error && profile?.role === 'super_admin';
+
+document.getElementById('adminPanel')
+.classList.toggle('hidden',!isAdmin);
+
+if(isAdmin){
+await loadAdminDashboard();
+}
+
 await loadRouters();
 await loadTickets();
+
+}else{
+document.getElementById('adminPanel')
+.classList.add('hidden');
 }
+}
+
+async function loadAdminDashboard(){
+
+const customers = await db
+.from('profiles')
+.select('*',{count:'exact',head:true})
+.eq('role','customer');
+
+const routers = await db
+.from('routers')
+.select('*',{count:'exact',head:true});
+
+const tickets = await db
+.from('tickets')
+.select('*',{count:'exact',head:true});
+
+document.getElementById('totalCustomers').textContent =
+customers.count ?? 'Error';
+
+document.getElementById('totalRouters').textContent =
+routers.count ?? 'Error';
+
+document.getElementById('totalTickets').textContent =
+tickets.count ?? 'Error';
+
+const {data,error} = await db
+.from('profiles')
+.select('id,email,full_name,role')
+.eq('role','customer')
+.order('created_at',{ascending:false});
+
+const list = document.getElementById('customerList');
+list.replaceChildren();
+
+if(error){
+list.textContent = 'Could not load customers.';
+return;
+}
+
+(data || []).forEach(customer=>{
+const item = document.createElement('div');
+item.textContent = customer.full_name || customer.email || customer.id;
+list.appendChild(item);
+});
+
 }
 
 window.saveRouter = async function(){
