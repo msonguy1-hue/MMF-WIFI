@@ -318,7 +318,12 @@ list.appendChild(div);
 
 async function loadTrial(){
   const {data:{user}} = await db.auth.getUser();
-  if(!user) return;
+  if(!user) {
+  console.log('No logged-in user');
+  return;
+}
+
+console.log('Logged-in user ID:', user.id);
 
   const {data,error} = await db
     .from('subscriptions')
@@ -333,6 +338,8 @@ async function loadTrial(){
   const endEl = document.getElementById('trialEnd');
 
   if(error || !data){
+  console.log('Trial query error:', error);
+  console.log('Trial data:', data);
     statusEl.textContent = 'No Trial Found';
     daysEl.textContent = '--';
     endEl.textContent = '--';
