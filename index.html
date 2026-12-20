@@ -97,6 +97,13 @@ small{color:#a9bfd0}
 <p id="ticketMessage"></p>
 </div>
 
+<div class="card" id="trialCard">
+<h2>My Subscription</h2>
+<p>Status: <strong id="trialStatus">Loading...</strong></p>
+<p>Days Remaining: <strong id="trialDays">--</strong></p>
+<p>Trial Ends: <strong id="trialEnd">--</strong></p>
+</div>
+
 <div class="card">
 <h2>My WiFi Tickets</h2>
 <div id="ticketList"></div>
@@ -309,10 +316,50 @@ list.appendChild(div);
 });
 }
 
+async function loadTrial(){
+  const {data:{user}} = await db.auth.getUser();
+  if(!user) return;
+
+  const {data,error} = await db
+    .from('subscriptions')
+    .select('status,trial_end')
+    .eq('owner_id',user.id)
+    .order('created_at',{ascending:false})
+    .limit(1)
+    .maybeSingle();
+
+  const statusEl = document.getElementById('trialStatus');
+  const daysEl = document.getElementById('trialDays');
+  const endEl = document.getElementById('trialEnd');
+
+  if(error || !data){
+    statusEl.textContent = 'No Trial Found';
+    daysEl.textContent = '--';
+    endEl.textContent = '--';
+    return;
+  }
+
+  const end = new Date(data.trial_end);
+  const remaining = Math.max(0,Math.ceil(
+    (end.getTime()-Date.now())/(1000*60*60*24)
+  ));
+
+  statusEl.textContent =
+    data.status === 'trial' && end > new Date()
+    ? 'Active'
+    : 'Expired';
+
+  daysEl.textContent = remaining;
+  endEl.textContent = end.toLocaleDateString();
+}
 db.auth.onAuthStateChange(()=>{
-setTimeout(loadDashboard,0);
+  setTimeout(()=>{
+    loadDashboard();
+    loadTrial();
+  },0);
 });
 loadDashboard();
+loadTrial();
 </script>
 </body>
 </html>
