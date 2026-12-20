@@ -193,6 +193,16 @@ document.getElementById('adminPanel')
 if(isAdmin){
 await loadAdminDashboard();
 await loadTrialSettings();
+
+document.getElementById('trialCard')
+.classList.add('hidden');
+
+}else{
+
+document.getElementById('trialCard')
+.classList.remove('hidden');
+
+await loadTrial();
 }
 
 await loadRouters();
