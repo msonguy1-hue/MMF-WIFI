@@ -68,7 +68,28 @@ small{color:#a9bfd0}
 <h2>Manage Customers</h2>
 <div id="customerList"></div>
 </div>
+<div class="card">
+<h2>Trial Management</h2>
 
+<label>
+<input type="checkbox" id="trialEnabled">
+Enable Free Trial
+</label>
+
+<input
+id="trialDaysInput"
+type="number"
+min="0"
+max="365"
+placeholder="Trial duration in days"
+>
+
+<button onclick="saveTrialSettings()">
+Save Trial Settings
+</button>
+
+<p id="trialAdminMessage"></p>
+</div>
 </div>
 
 <div class="card">
@@ -171,6 +192,7 @@ document.getElementById('adminPanel')
 
 if(isAdmin){
 await loadAdminDashboard();
+await loadTrialSettings();
 }
 
 await loadRouters();
@@ -359,6 +381,55 @@ console.log('Logged-in user ID:', user.id);
 
   daysEl.textContent = remaining;
   endEl.textContent = end.toLocaleDateString();
+}
+async function loadTrialSettings(){
+  const {data,error} = await db
+    .from('subscription_settings')
+    .select('trial_enabled,trial_days')
+    .eq('id',1)
+    .single();
+
+  if(error){
+    document.getElementById('trialAdminMessage').textContent =
+      'Error: ' + error.message;
+    return;
+  }
+
+  document.getElementById('trialEnabled').checked =
+    data.trial_enabled;
+
+  document.getElementById('trialDaysInput').value =
+    data.trial_days;
+}
+
+async function saveTrialSettings(){
+  const enabled =
+    document.getElementById('trialEnabled').checked;
+
+  const days = Number(
+    document.getElementById('trialDaysInput').value
+  );
+
+  const message =
+    document.getElementById('trialAdminMessage');
+
+  if(!Number.isInteger(days) || days < 0 || days > 365){
+    message.textContent = 'Enter a number from 0 to 365.';
+    return;
+  }
+
+  const {error} = await db
+    .from('subscription_settings')
+    .update({
+      trial_enabled: enabled,
+      trial_days: days,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id',1);
+
+  message.textContent = error
+    ? 'Error: ' + error.message
+    : 'Trial settings saved successfully!';
 }
 db.auth.onAuthStateChange(()=>{
   setTimeout(()=>{
