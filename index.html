@@ -252,10 +252,88 @@ list.textContent = 'Could not load customers.';
 return;
 }
 
-(data || []).forEach(customer=>{
-const item = document.createElement('div');
-item.textContent = customer.full_name || customer.email || customer.id;
-list.appendChild(item);
+(data || []).forEach(async customer=>{
+  const item = document.createElement('div');
+  item.className = 'item';
+
+  const name = document.createElement('strong');
+  name.textContent = customer.full_name || customer.email;
+  item.appendChild(name);
+
+  const {data: sub} = await db
+    .from('subscriptions')
+    .select('id,status,trial_end')
+    .eq('owner_id',customer.id)
+    .order('created_at',{ascending:false})
+    .limit(1)
+    .maybeSingle();
+
+  const info = document.createElement('p');
+  info.textContent = sub
+    ? 'Status: ' + sub.status + ' | Trial Ends: ' +
+      new Date(sub.trial_end).toLocaleDateString()
+    : 'No Trial Found';
+  item.appendChild(info);
+
+  const days = document.createElement('input');
+  days.type = 'number';
+  days.min = '0';
+  days.max = '365';
+  days.placeholder = 'Add or reduce days';
+  item.appendChild(days);
+
+  const button = document.createElement('button');
+  button.textContent = sub ? 'Update Trial' : 'Start Trial';
+
+  button.onclick = async ()=>{
+    const amount = Number(days.value);
+
+    if(!Number.isInteger(amount) || amount < 1 || amount > 365){
+      alert('Enter days from 1 to 365.');
+      return;
+    }
+
+    const newEnd = sub && sub.trial_end
+      ? new Date(sub.trial_end)
+      : new Date();
+
+    newEnd.setDate(newEnd.getDate() + amount);
+
+    let result;
+
+    if(sub){
+      result = await db
+        .from('subscriptions')
+        .update({
+          trial_end: newEnd.toISOString(),
+          status: 'trial'
+        })
+        .eq('id',sub.id);
+    }else{
+      result = await db
+        .from('subscriptions')
+        .insert({
+          owner_id: customer.id,
+          plan_months: 0,
+          currency: 'XOF',
+          amount: 0,
+          status: 'trial',
+          trial_start: new Date().toISOString(),
+          trial_end: newEnd.toISOString()
+        });
+    }
+
+    if(result.error){
+      alert('Error: ' + result.error.message);
+      return;
+    }
+
+    alert('Trial updated successfully!');
+    await loadAdminDashboard();
+  };
+
+  item.appendChild(button);
+  list.appendChild(item);
 });
 
 }
