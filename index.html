@@ -338,13 +338,14 @@ console.log('Logged-in user ID:', user.id);
   const endEl = document.getElementById('trialEnd');
 
   if(error || !data){
-  console.log('Trial query error:', error);
-  console.log('Trial data:', data);
-    statusEl.textContent = 'No Trial Found';
-    daysEl.textContent = '--';
-    endEl.textContent = '--';
-    return;
-  }
+  statusEl.textContent = error
+    ? 'Error: ' + error.message
+    : 'No Trial Found';
+
+  daysEl.textContent = 'User ID: ' + user.id;
+  endEl.textContent = '--';
+  return;
+}
 
   const end = new Date(data.trial_end);
   const remaining = Math.max(0,Math.ceil(
