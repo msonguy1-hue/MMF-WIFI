@@ -55,6 +55,16 @@ small{color:#a9bfd0}
 </div>
 
 <div class="card">
+<h3>Pending Customers</h3>
+<h2 id="pendingCustomers">0</h2>
+</div>
+
+<div class="card">
+<h3>Approved Customers</h3>
+<h2 id="approvedCustomers">0</h2>
+</div>
+
+<div class="card">
 <h3>Total Routers</h3>
 <h2 id="totalRouters">0</h2>
 </div>
@@ -220,6 +230,22 @@ const customers = await db
 .from('profiles')
 .select('*',{count:'exact',head:true})
 .eq('role','customer');
+const pendingCustomers = await db
+.from('profiles')
+.select('*',{count:'exact',head:true})
+.eq('role','customer')
+.eq('approval_status','pending');
+
+const approvedCustomers = await db
+.from('profiles')
+.select('*',{count:'exact',head:true})
+.eq('role','customer')
+.eq('approval_status','approved');
+document.getElementById('pendingCustomers').textContent =
+pendingCustomers.count ?? 'Error';
+
+document.getElementById('approvedCustomers').textContent =
+approvedCustomers.count ?? 'Error';
 
 const routers = await db
 .from('routers')
@@ -240,7 +266,7 @@ tickets.count ?? 'Error';
 
 const {data,error} = await db
 .from('profiles')
-.select('id,email,full_name,role')
+.select('id,email,full_name,role,approval_status')
 .eq('role','customer')
 .order('created_at',{ascending:false});
 
@@ -274,6 +300,55 @@ return;
       new Date(sub.trial_end).toLocaleDateString()
     : 'No Trial Found';
   item.appendChild(info);
+const status = document.createElement('p');
+status.textContent = 'Approval: ' + customer.approval_status;
+item.appendChild(status);
+
+if(customer.approval_status === 'pending'){
+
+  const approveButton = document.createElement('button');
+  approveButton.textContent = 'Approve';
+
+  approveButton.onclick = async ()=>{
+    const {error} = await db
+      .from('profiles')
+      .update({approval_status:'approved'})
+      .eq('id',customer.id);
+
+    if(error){
+      alert('Approval Error: ' + error.message);
+      return;
+    }
+
+    alert('Customer approved successfully!');
+    await loadAdminDashboard();
+  };
+
+  item.appendChild(approveButton);
+
+  const rejectButton = document.createElement('button');
+  rejectButton.textContent = 'Reject';
+
+  rejectButton.onclick = async ()=>{
+    const confirmReject = confirm('Reject this customer?');
+    if(!confirmReject) return;
+
+    const {error} = await db
+      .from('profiles')
+      .update({approval_status:'rejected'})
+      .eq('id',customer.id);
+
+    if(error){
+      alert('Rejection Error: ' + error.message);
+      return;
+    }
+
+    alert('Customer rejected.');
+    await loadAdminDashboard();
+  };
+
+  item.appendChild(rejectButton);
+}
 
   const days = document.createElement('input');
   days.type = 'number';
