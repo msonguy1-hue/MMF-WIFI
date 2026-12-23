@@ -180,7 +180,7 @@ window.logout = async function(){
 await db.auth.signOut();
 };
 
-
+let adminDashboardRun = 0;
 async function loadDashboard(){
 const {data:{session}} = await db.auth.getSession();
 currentUser = session?.user || null;
@@ -319,6 +319,7 @@ for(const customer of (data || [])){
     .order('created_at',{ascending:false})
     .limit(1)
     .maybeSingle();
+if(thisRun !== adminDashboardRun) return;
 
   const info = document.createElement('p');
   info.textContent = sub
