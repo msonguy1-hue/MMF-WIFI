@@ -304,7 +304,7 @@ list.textContent = 'Could not load customers.';
 return;
 }
 
-(data || []).forEach(async customer=>{
+for(const customer of (data || [])){
   const item = document.createElement('div');
   item.className = 'item';
 
@@ -441,7 +441,7 @@ if(customer.approval_status === 'pending'){
 
   item.appendChild(button);
   list.appendChild(item);
-});
+}
 
 }
 
