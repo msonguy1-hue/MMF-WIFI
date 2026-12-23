@@ -336,19 +336,25 @@ if(customer.approval_status === 'pending'){
   approveButton.textContent = 'Approve';
 
   approveButton.onclick = async ()=>{
-    const {error} = await db
-      .from('profiles')
-      .update({approval_status:'approved'})
-      .eq('id',customer.id);
 
-    if(error){
-      alert('Approval Error: ' + error.message);
-      return;
-    }
+  const {data, error} = await db.rpc(
+    'approve_customer_with_trial',
+    {p_customer_id: customer.id}
+  );
 
-    alert('Customer approved successfully!');
-    await loadAdminDashboard();
-  };
+  if(error){
+    alert('Approval Error: ' + error.message);
+    return;
+  }
+
+  alert(
+    'Customer approved! Trial: ' +
+    (data.trial_days ?? 0) + ' days'
+  );
+
+  await loadAdminDashboard();
+};
+
 
   item.appendChild(approveButton);
 
