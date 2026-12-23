@@ -250,7 +250,11 @@ document.getElementById('adminPanel')
 }
 }
 
+let adminDashboardRun = 0;
+
 async function loadAdminDashboard(){
+
+const thisRun = ++adminDashboardRun;
 
 const customers = await db
 .from('profiles')
@@ -295,6 +299,8 @@ const {data,error} = await db
 .select('id,email,full_name,role,approval_status')
 .eq('role','customer')
 .order('created_at',{ascending:false});
+
+if(thisRun !== adminDashboardRun) return;
 
 const list = document.getElementById('customerList');
 list.replaceChildren();
@@ -440,8 +446,10 @@ if(customer.approval_status === 'pending'){
     await loadAdminDashboard();
   };
 
-  item.appendChild(button);
-  list.appendChild(item);
+  if(thisRun !== adminDashboardRun) return;
+
+item.appendChild(button);
+list.appendChild(item);
 }
 
 }
@@ -469,6 +477,7 @@ await loadRouters();
 async function loadRouters(){
 const {data,error}=await db.from('routers')
 .select('id,name,host').order('created_at',{ascending:false});
+if(thisRun !== adminDashboardRun) return;
 if(error)return;
 const list=document.getElementById('routerList');
 const select=document.getElementById('ticketRouter');
