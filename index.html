@@ -102,6 +102,7 @@ Save Trial Settings
 </div>
 </div>
 
+<div id="customerPanel" class="hidden">
 <div class="card">
 <h2>Add MikroTik Router</h2>
 <input id="routerName" placeholder="Router Name">
@@ -191,15 +192,40 @@ if(currentUser){
 
 const {data: profile, error} = await db
 .from('profiles')
-.select('role')
+.select('role,approval_status')
 .eq('id', currentUser.id)
 .single();
 
-const isAdmin = !error && profile?.role === 'super_admin';
+if(error || !profile){
+  alert('Could not load your account profile.');
+  await db.auth.signOut();
+  return;
+}
+
+const isAdmin = profile.role === 'super_admin';
+document.getElementById('customerPanel')
+.classList.toggle('hidden', isAdmin);
+
+if(!isAdmin && profile.approval_status !== 'approved'){
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('adminPanel').classList.add('hidden');
+  document.getElementById('auth').classList.remove('hidden');
+
+  document.getElementById('authMessage').textContent =
+    profile.approval_status === 'rejected'
+    ? 'Your account was rejected. Contact the administrator.'
+    : 'Your account is waiting for Super Admin approval.';
+
+  return;
+}
 
 document.getElementById('adminPanel')
-.classList.toggle('hidden',!isAdmin);
-
+.classList.toggle('hidden', !isAdmin);
+document.getElementById('customerPanel')
+.classList.toggle(
+'hidden',
+isAdmin || profile.approval_status !== 'approved'
+);
 if(isAdmin){
 await loadAdminDashboard();
 await loadTrialSettings();
