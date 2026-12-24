@@ -187,8 +187,6 @@ if(error){
 document.getElementById('authMessage').textContent =
 'Login successful';
 
-await loadDashboard();
-
 };
 
 window.logout = async function(){
@@ -491,7 +489,6 @@ await loadRouters();
 async function loadRouters(){
 const {data,error}=await db.from('routers')
 .select('id,name,host').order('created_at',{ascending:false});
-if(thisRun !== adminDashboardRun) return;
 if(error)return;
 const list=document.getElementById('routerList');
 const select=document.getElementById('ticketRouter');
