@@ -651,10 +651,10 @@ async function saveTrialSettings(){
     : 'Trial settings saved successfully!';
 }
 db.auth.onAuthStateChange((event, session)=>{
-  if(event === 'INITIAL_SESSION') return;
-
   if(event === 'SIGNED_IN' || event === 'SIGNED_OUT'){
-    loadDashboard();
+    setTimeout(()=>{
+      loadDashboard();
+    },0);
   }
 });
 
