@@ -169,11 +169,26 @@ error ? error.message : 'Account created. Check your email if confirmation is re
 };
 
 window.login = async function(){
-const email = document.getElementById('email').value;
+
+const email = document.getElementById('email').value.trim();
 const password = document.getElementById('accountPassword').value;
-const {error} = await db.auth.signInWithPassword({email,password});
+
+const {error} = await db.auth.signInWithPassword({
+  email,
+  password
+});
+
+if(error){
+  document.getElementById('authMessage').textContent =
+  error.message;
+  return;
+}
+
 document.getElementById('authMessage').textContent =
-error ? error.message : 'Login successful';
+'Login successful';
+
+await loadDashboard();
+
 };
 
 window.logout = async function(){
@@ -215,7 +230,7 @@ if(!isAdmin && profile.approval_status !== 'approved'){
     profile.approval_status === 'rejected'
     ? 'Your account was rejected. Contact the administrator.'
     : 'Your account is waiting for Super Admin approval.';
-
+document.getElementById('customerPanel').classList.add('hidden');
   return;
 }
 
@@ -250,7 +265,6 @@ document.getElementById('adminPanel')
 }
 }
 
-let adminDashboardRun = 0;
 
 async function loadAdminDashboard(){
 
@@ -636,14 +650,15 @@ async function saveTrialSettings(){
     ? 'Error: ' + error.message
     : 'Trial settings saved successfully!';
 }
-db.auth.onAuthStateChange(()=>{
-  setTimeout(()=>{
+db.auth.onAuthStateChange((event, session)=>{
+  if(event === 'INITIAL_SESSION') return;
+
+  if(event === 'SIGNED_IN' || event === 'SIGNED_OUT'){
     loadDashboard();
-    loadTrial();
-  },0);
+  }
 });
+
 loadDashboard();
-loadTrial();
 </script>
 </body>
 </html>
