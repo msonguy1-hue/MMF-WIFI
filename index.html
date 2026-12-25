@@ -503,14 +503,20 @@ window.saveRouter = async function() {
 
   try {
     const result = await callMMFAPI('create_router', {
-      name,
-      host
-    });
+  name,
+  host
+});
 
-    message.textContent = 'Router saved successfully!';
+if (!result || result.error || result.success === false) {
+  message.textContent =
+    result?.error || 'Could not save router.';
+  return;
+}
 
-    document.getElementById('routerName').value = '';
-    document.getElementById('routerHost').value = '';
+message.textContent = 'Router saved successfully!';
+
+document.getElementById('routerName').value = '';
+document.getElementById('routerHost').value = '';
 
     await loadRouters();
 
@@ -531,7 +537,11 @@ async function loadRouters() {
     select.innerHTML =
       '<option value="">Select Router (optional)</option>';
 
-    (result.routers || []).forEach(router => {
+    if (!result || result.error || !Array.isArray(result.routers)) {
+  throw new Error(result?.error || 'Could not load routers.');
+}
+
+result.routers.forEach(router => {
       const div = document.createElement('div');
       div.className = 'item';
       div.textContent = router.name + ' — ' + router.host;
