@@ -157,6 +157,28 @@ const db = createClient(
 SUPABASE_URL,
 SUPABASE_PUBLISHABLE_KEY
 );
+async function callMMFAPI(action, payload = {}) {
+  const { data, error } = await db.functions.invoke(
+    'mmf-wifi-api',
+    {
+      body: {
+        action,
+        ...payload
+      }
+    }
+  );
+
+  if (error) {
+    console.error('MMF API error:', error);
+    throw new Error(error.message || 'API connection failed');
+  }
+
+  if (!data || !data.success) {
+    throw new Error(data?.error || 'API request failed');
+  }
+
+  return data;
+}
 
 let currentUser = null;
 
@@ -466,93 +488,141 @@ list.appendChild(item);
 
 }
 
-window.saveRouter = async function(){
-if(!currentUser)return;
-const name=document.getElementById('routerName').value.trim();
-const host=document.getElementById('routerHost').value.trim();
-if(!name || !host){
-document.getElementById('routerMessage').textContent='Fill in router name and host.';
-return;
-}
-const {error}=await db.from('routers').insert({
-owner_id:currentUser.id,name,host
-});
-document.getElementById('routerMessage').textContent=
-error ? error.message : 'Router saved successfully!';
-if(!error){
-document.getElementById('routerName').value='';
-document.getElementById('routerHost').value='';
-await loadRouters();
-}
+
+window.saveRouter = async function() {
+  if (!currentUser) return;
+
+  const name = document.getElementById('routerName').value.trim();
+  const host = document.getElementById('routerHost').value.trim();
+  const message = document.getElementById('routerMessage');
+
+  if (!name || !host) {
+    message.textContent = 'Fill in router name and host.';
+    return;
+  }
+
+  try {
+    const result = await callMMFAPI('create_router', {
+      name,
+      host
+    });
+
+    message.textContent = 'Router saved successfully!';
+
+    document.getElementById('routerName').value = '';
+    document.getElementById('routerHost').value = '';
+
+    await loadRouters();
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
 };
 
-async function loadRouters(){
-const {data,error}=await db.from('routers')
-.select('id,name,host').order('created_at',{ascending:false});
-if(error)return;
-const list=document.getElementById('routerList');
-const select=document.getElementById('ticketRouter');
-list.replaceChildren();
-select.innerHTML='<option value="">Select Router (optional)</option>';
-(data||[]).forEach(r=>{
-const div=document.createElement('div');
-div.className='item';
-div.textContent=r.name+' — '+r.host;
-list.appendChild(div);
-const option=document.createElement('option');
-option.value=r.id;
-option.textContent=r.name;
-select.appendChild(option);
-});
+
+async function loadRouters() {
+  try {
+    const result = await callMMFAPI('list_routers');
+
+    const list = document.getElementById('routerList');
+    const select = document.getElementById('ticketRouter');
+
+    list.replaceChildren();
+    select.innerHTML =
+      '<option value="">Select Router (optional)</option>';
+
+    (result.routers || []).forEach(router => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.textContent = router.name + ' — ' + router.host;
+      list.appendChild(div);
+
+      const option = document.createElement('option');
+      option.value = router.id;
+      option.textContent = router.name;
+      select.appendChild(option);
+    });
+
+  } catch (error) {
+    document.getElementById('routerMessage').textContent =
+      error.message;
+  }
 }
 
-window.saveTicket = async function(){
-if(!currentUser)return;
-const username=document.getElementById('username').value.trim();
-const password=document.getElementById('ticketPassword').value;
-const profile=document.getElementById('profile').value.trim();
-const price=Number(document.getElementById('price').value);
-const routerId=document.getElementById('ticketRouter').value || null;
 
-if(!username){
-document.getElementById('ticketMessage').textContent='Enter ticket username.';
-return;
-}
-const {error}=await db.from('tickets').insert({
-owner_id:currentUser.id,
-router_id:routerId,
-username,
-password:password || null,
-profile:profile || null,
-price:Number.isFinite(price) && price>0 ? price : null,
-status:'unused'
-});
-document.getElementById('ticketMessage').textContent=
-error ? error.message : 'Ticket saved successfully!';
-if(!error){
-document.getElementById('username').value='';
-document.getElementById('ticketPassword').value='';
-document.getElementById('profile').value='';
-document.getElementById('price').value='';
-await loadTickets();
-}
+window.saveTicket = async function() {
+  if (!currentUser) return;
+
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('ticketPassword').value;
+  const profile = document.getElementById('profile').value.trim();
+  const price = Number(document.getElementById('price').value);
+  const routerId =
+    document.getElementById('ticketRouter').value || null;
+
+  const message = document.getElementById('ticketMessage');
+
+  if (!username || !password || !profile) {
+    message.textContent =
+      'Enter username, password and hotspot profile.';
+    return;
+  }
+
+  if (!Number.isFinite(price) || price < 0) {
+    message.textContent = 'Enter a valid ticket price.';
+    return;
+  }
+
+  try {
+    await callMMFAPI('create_ticket', {
+      username,
+      password,
+      profile,
+      price,
+      router_id: routerId
+    });
+
+    message.textContent = 'Ticket saved successfully!';
+
+    document.getElementById('username').value = '';
+    document.getElementById('ticketPassword').value = '';
+    document.getElementById('profile').value = '';
+    document.getElementById('price').value = '';
+
+    await loadTickets();
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
 };
 
-async function loadTickets(){
-const {data,error}=await db.from('tickets')
-.select('username,profile,price,status')
-.order('created_at',{ascending:false});
-if(error)return;
-const list=document.getElementById('ticketList');
-list.replaceChildren();
-(data||[]).forEach(t=>{
-const div=document.createElement('div');
-div.className='item';
-div.textContent=t.username+' | '+(t.profile||'No profile')+
-' | '+(t.price??'No price')+' | '+(t.status||'unused');
-list.appendChild(div);
-});
+
+async function loadTickets() {
+  try {
+    const result = await callMMFAPI('list_tickets');
+
+    const list = document.getElementById('ticketList');
+    list.replaceChildren();
+
+    (result.tickets || []).forEach(ticket => {
+      const div = document.createElement('div');
+      div.className = 'item';
+
+      div.textContent =
+        ticket.username + ' | ' +
+        (ticket.profile || 'No profile') + ' | ' +
+        (ticket.price ?? 'No price') + ' | ' +
+        (ticket.status || 'unused');
+
+      list.appendChild(div);
+    });
+
+  } catch (error) {
+    document.getElementById('ticketList').textContent =
+      error.message;
+  }
 }
+
 
 async function loadTrial(){
   const {data:{user}} = await db.auth.getUser();
@@ -647,6 +717,8 @@ async function saveTrialSettings(){
     ? 'Error: ' + error.message
     : 'Trial settings saved successfully!';
 }
+
+window.saveTrialSettings = saveTrialSettings;
 db.auth.onAuthStateChange((event, session)=>{
   if(event === 'SIGNED_IN' || event === 'SIGNED_OUT'){
     setTimeout(()=>{
