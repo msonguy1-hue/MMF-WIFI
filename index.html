@@ -169,6 +169,37 @@ async function callMMFAPI(action, payload = {}) {
   );
 
   if (error) {
+    let details = error.message;
+
+    try {
+      const response = error.context;
+      if (response) {
+        const body = await response.clone().json();
+        details = body.error || body.message || JSON.stringify(body);
+      }
+    } catch (e) {}
+
+    console.error('MMF API error:', details);
+    throw new Error(details);
+  }
+
+  if (!data || !data.success) {
+    throw new Error(data?.error || 'API request failed');
+  }
+
+  return data;
+}
+  const { data, error } = await db.functions.invoke(
+    'mmf-wifi-api',
+    {
+      body: {
+        action,
+        ...payload
+      }
+    }
+  );
+
+  if (error) {
     console.error('MMF API error:', error);
     throw new Error(error.message || 'API connection failed');
   }
