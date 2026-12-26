@@ -189,27 +189,6 @@ async function callMMFAPI(action, payload = {}) {
 
   return data;
 }
-  const { data, error } = await db.functions.invoke(
-    'mmf-wifi-api',
-    {
-      body: {
-        action,
-        ...payload
-      }
-    }
-  );
-
-  if (error) {
-    console.error('MMF API error:', error);
-    throw new Error(error.message || 'API connection failed');
-  }
-
-  if (!data || !data.success) {
-    throw new Error(data?.error || 'API request failed');
-  }
-
-  return data;
-}
 
 let currentUser = null;
 
@@ -223,23 +202,33 @@ error ? error.message : 'Account created. Check your email if confirmation is re
 
 window.login = async function(){
 
-const email = document.getElementById('email').value.trim();
-const password = document.getElementById('accountPassword').value;
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('accountPassword').value;
+  const message = document.getElementById('authMessage');
 
-const {error} = await db.auth.signInWithPassword({
-  email,
-  password
-});
+  if (!email || !password) {
+    message.textContent = 'Enter email and password';
+    return;
+  }
 
-if(error){
-  document.getElementById('authMessage').textContent =
-  error.message;
-  return;
-}
+  message.textContent = 'Logging in...';
 
-document.getElementById('authMessage').textContent =
-'Login successful';
+  try {
+    const { error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
 
+    if (error) throw error;
+
+    message.textContent = 'Login successful';
+
+    await loadDashboard();
+
+  } catch (error) {
+    console.error('Login error:', error);
+    message.textContent = error.message;
+  }
 };
 
 window.logout = async function(){
